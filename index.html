@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>💧 놀아용 물 마시기 대항전</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <h1>💧 놀아용 물 마시기 대항전</h1>
+
+        <div class="ranking-card">
+            <div class="section-title">🏆 실시간 팀별 랭킹</div>
+            {% if rankings %}
+                {% for rank in rankings %}
+                <div class="ranking-item">
+                    <span>{{ loop.index }}위. {{ rank.class_name }}</span>
+                    <span>{{ rank.total_water }} ml</span>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="empty">아직 기록된 팀이 없어요!</div>
+            {% endif %}
+        </div>
+
+        <div class="goal-card">
+            <div class="goal-text">우리 전체 오늘 마신 총량</div>
+            <div class="total-display">
+                {{ total }}ml <span>/ {{ goal }}ml</span>
+            </div>
+            <div class="progress-bar-bg">
+                <div class="progress-bar-fill" style="width: {{ percent }}%"></div>
+            </div>
+            <div class="progress-label">{{ percent }}% 달성</div>
+        </div>
+
+        <div class="form-box">
+            <form id="waterForm" action="/submit" method="POST" onsubmit="return handleFormSubmit(event)">
+                <div class="section-title">📝 내 기록 남기기</div>
+                
+                <select name="class_name" required>
+                    <option value="" disabled selected>내 팀을 선택해주세요</option>
+                    <option value="뺑지">뺑지</option>
+                    <option value="빅수">빅수</option>
+                    <option value="은골">은골</option>
+                    <option value="차뇨">차뇨</option>
+                    <option value="욘서">욘서</option>
+                    <option value="야수">야수</option>
+                    <option value="은니">은니</option>
+                    <option value="탁">탁</option>
+                </select>
+
+                <div class="form-row">
+                    <button type="button" class="amount-btn" onclick="setAmount(200, event)">200ml<br>종이컵</button>
+                    <button type="button" class="amount-btn" onclick="setAmount(350, event)">350ml<br>작은 병</button>
+                    <button type="button" class="amount-btn" onclick="setAmount(500, event)">500ml<br>큰 병</button>
+                </div>
+                
+                <input type="number" name="amount" id="amountInput" placeholder="직접 입력 (ml)" min="1" max="2000" required>
+                <input type="text" name="memo" placeholder="이름이나 메모 (예: 홍길동, 점심시간)">
+                
+                <button type="submit" id="submitBtn">기록하고 우리 팀 점수 올리기 🚀</button>
+            </form>
+        </div>
+
+        <div class="section-title" style="margin-left: 10px;">📋 최신 기록 현황</div>
+        {% if logs %}
+            {% for log in logs %}
+            <div class="card">
+                <div>
+                    <div class="card-amount">
+                        <span class="card-class">{{ log.class_name }}</span>💧 {{ log.amount }}ml
+                    </div>
+                    {% if log.memo %}
+                    <div class="card-memo">{{ log.memo }}</div>
+                    {% endif %}
+                    <div class="card-time">🕐 {{ log.logged_at }}</div>
+                </div>
+                <button onclick="deleteLog({{ log.id }})" class="delete-btn-style">❌ 삭제</button>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="empty">아직 기록이 없어요 💧</div>
+        {% endif %}
+    </div>
+
+    <script>
+        function setAmount(val, e) {
+            document.getElementById('amountInput').value = val;
+            document.querySelectorAll('.amount-btn').forEach(function(btn) {
+                btn.classList.remove('selected');
+            });
+            if(e && e.currentTarget) {
+                e.currentTarget.classList.add('selected');
+            }
+        }
+
+        // 10초 연속 도배 및 연타 제한 스크립트
+        function handleFormSubmit(event) {
+            var amountInput = document.getElementById('amountInput').value;
+            var submitBtn = document.getElementById('submitBtn');
+
+            if (parseInt(amountInput) > 2000) {
+                alert("한 번에 2L 이상 입력할 수 없습니다!");
+                return false;
+            }
+
+            submitBtn.disabled = true;
+            submitBtn.innerText = "등록 중... 잠시 후 다시 입력 가능합니다.";
+            
+            setTimeout(function() {
+                submitBtn.disabled = false;
+                submitBtn.innerText = "기록하고 우리 팀 점수 올리기 🚀";
+            }, 10000); 
+
+            return true;
+        }
+
+        // 서버 비동기 안전 비밀번호 검증
+        function deleteLog(id) {
+            var password = prompt("기록을 삭제하려면 관리자(선생님) 비밀번호를 입력하세요:");
+            if (password === null) return; 
+
+            fetch('/check-password', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password: password })
+            })
+            .then(function(response) { return response.json(); })
+            .then(function(data) {
+                if (data.success) {
+                    window.location.href = "/delete/" + id; 
+                } else {
+                    alert("비밀번호가 틀렸습니다! 권한이 없습니다.");
+                }
+            })
+            .catch(function(err) {
+                alert("통신 오류가 발생했습니다.");
+                console.error(err);
+            });
+        }
+    </script>
+</body>
+</html>
